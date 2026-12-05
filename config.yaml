@@ -350,7 +350,7 @@ services:
     alias_prefix: oh-
     # Security and physical management remain excluded.
     networks: [trusted, guest, untrusted, infra, assessment]
-    additional_sources: [{network: infra, addresses: 'fd4a:12b7:bf00:ffff::60/124'}]
+    # The excluded workload /64 is ineligible as a discovery source.
     browse: [_esphomelib._tcp, _home-assistant._tcp]
     external_publishers:
       kubernetes:
