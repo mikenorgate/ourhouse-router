@@ -1,0 +1,56 @@
+name: Configuration checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  configuration:
+    name: Configuration checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: owner
+      - name: Read the reviewed compiler selection
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+          path: reviewed
+      - id: compiler
+        name: Select the compiler from reviewed configuration
+        env:
+          BOOTSTRAP_COMPILER: 167d5e841f46a24110fdc60cc3bf39fe75918c22
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib,re
+          lock=pathlib.Path('reviewed/platform.lock')
+          commit=json.loads(lock.read_text())['source_commit'] if lock.exists() else os.environ['BOOTSTRAP_COMPILER']
+          assert re.fullmatch(r'[0-9a-f]{40}',commit), 'Reviewed compiler identity is invalid'
+          with open(os.environ['GITHUB_OUTPUT'],'a') as stream: stream.write('sha='+commit+'\n')
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Lanrith/lanrith
+          ref: ${{ steps.compiler.outputs.sha }}
+          persist-credentials: false
+          path: tools
+      - name: Install the YAML parser
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --yes python3-yaml
+      - name: Validate configuration without signing material
+        working-directory: tools
+        run: python3 -m lanrith validate ../owner/config.yaml
+      - name: Check protected local credential inputs
+        working-directory: owner
+        run: python3 -B -m unittest discover -s tests -v
+      - name: Check the owner lock and integration inventory
+        if: github.repository != 'Lanrith/config-template'
+        run: python3 owner/scripts/check.py --owner owner --tools tools
