@@ -379,10 +379,10 @@ identity:
       unifi: {address: 192.168.23.0/24, kind: wireless_mac, credential: radius_unifi}
     admission:
       directory: devices
-      group_dn: cn=vlan-untrusted,ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
-      network: untrusted
-    proxy: {address: 'fd4a:12b7:bf00:ff00::30', credential: radius_upstream}
-    # Only recently successful identities on this wired port qualify.
+      network: untrusted  # Default for a device with no Authentik account.
+      vlan_groups:
+        vlan-untrusted: untrusted
+    # A directory outage can reuse a recent baseline decision on this wired port.
     fallback: {enabled: true, clients: [usw-ultra]}
   # This selects identity enforcement, without controller permissions.
   policy: {enabled: true, directory: devices, networks: [untrusted]}
@@ -719,7 +719,6 @@ credentials:
   externaldns_tsig: "${LANRITH_SERVICE_EXTERNALDNS_TSIG}"
   log_ingest: "${LANRITH_SERVICE_LOG_INGEST}"
   radius_unifi: "${LANRITH_SERVICE_RADIUS_UNIFI}"
-  radius_upstream: "${LANRITH_SERVICE_RADIUS_UPSTREAM}"
   radius_usw_ultra: "${LANRITH_SERVICE_RADIUS_USW_ULTRA}"
   samba_ad_tsig: "${LANRITH_SERVICE_SAMBA_AD_TSIG}"
   snmp_user: "${LANRITH_SERVICE_SNMP_USER}"
