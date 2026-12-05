@@ -379,7 +379,7 @@ identity:
       unifi: {address: 192.168.23.0/24, kind: wireless_mac, credential: radius_unifi}
     admission:
       directory: devices
-      group_dn: cn=iot-esphome,ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+      group_dn: cn=vlan-untrusted,ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
       network: untrusted
     proxy: {address: 'fd4a:12b7:bf00:ff00::30', credential: radius_upstream}
     # Only recently successful identities on this wired port qualify.
