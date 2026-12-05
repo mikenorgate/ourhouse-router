@@ -1,46 +1,730 @@
-# Synthetic example. Replace the interface selectors and administrator key.
 schema: 1
-hostname: example-router
+hostname: router-edge-1
 hardware:
-  machine_id: 0123456789abcdef0123456789abcdef # Run scripts/initialize.py once before the first build.
   architecture: x86-64
+  machine_id: 3b0eb7f74beb44ed827f6c1a5a8fc6df
+  boot:
+    secure_boot: true
+    tpm: required
+    console: tty0
+    recovery_console: ttyS0
+  storage:
+    root_mib: 2048
+    state_mib: 65536
+    esp_mib: 1024
+  facts:
+    interfaces:
+    - name: enp15s0f0np0
+      mac: f8:f2:1e:a2:ac:00
+      pci: 0000:0f:00.0
+      driver: i40e
+      iommu_group: 16
+      iommu_members:
+      - 0000:0f:00.0
+    hugepages:
+      page_size_mib: 1024
+      pages: 2
   interfaces:
-    wan:
-      match:
-        mac: 02:00:00:00:01:01
-    lan:
-      match:
-        mac: 02:00:00:00:01:02
+    # WAN retains the upstream link's required MTU.
+    wan: {name: enp7s0, match: {mac: 'a0:10:a3:a8:02:f3'}, mtu: 1492}
+    # Every LAN below is tagged, including VLAN 1.
+    lan: {name: enp8s0, match: {mac: 'a0:10:a3:a8:02:f4'}}
+    oob: {name: router-oob, match: {mac: '18:c0:4d:8d:92:25'}}
+    # Reserve VPP ownership without activating core transit.
+    # Binding and two 1 GiB hugepages require verified private hardware facts.
+    core: {name: enp15s0f0np0, match: {mac: 'f8:f2:1e:a2:ac:00'}, owner: vpp, state: down}
+  watchdog: disabled
 uplink:
   interface: wan
-  masquerade: true
-  ipv4: dhcp
-  ipv6: ra
+  ipv4: {address: 192.168.82.2/24, gateway: 192.168.82.1}
+  ipv6:
+    address: 2a02:8013:7df7::2/48
+    gateway: 2a02:8013:7df7::1
+    downstream_prefix: 2a02:8013:7df7::/48
+    # Proxy neighbour discovery supplies connectivity, not permission.
+    delivery: on_link
+  upload_mbps: 100
+  private_services: [172.16.1.2]
+addressing:
+  ula_prefix: fd4a:12b7:bf00::/48
+  # Preserve existing managed endpoints: DNS .10/::10 and NTP .40/::40.
+  services: {ipv4: 10.10.254.0/24, ipv6: 'fd4a:12b7:bf00:fe02::/64'}
 networks:
-  home:
+  # Shorthand selects .1/::1 gateways. Pools enable DHCPv4.
+  # RA and GUA are independent; all six LANs retain dual stack.
+  # Fixed assignments are outside the dynamic pools and are used by device access rules.
+  # Retain Kea subnet IDs so existing leases keep their network identity.
+  trusted:
+    name: lan-vlan1
     interface: lan
-    addresses:
-    - 192.168.10.1/24
-    - fd42:1000:1000:10::1/64
-    ra: true
-    dns: true
+    vlan: 1
+    ipv4: 192.168.47.0/24
+    ipv6: {subnet_id: 0x1001, ra: true, gua: true}
     dhcp4:
-      pool:
-      - 192.168.10.100
-      - 192.168.10.200
+      id: 1
+      pools: [192.168.47.201-192.168.47.207, 192.168.47.224-192.168.47.250, 192.168.47.252-192.168.47.252]
+      reservations:
+        - {hostname: soundsystem-7ec9, mac: '00:22:6c:66:7e:cb', address: 192.168.47.173}
+  guest:
+    name: lan-vlan11
+    interface: lan
+    vlan: 11
+    ipv4: 192.168.129.0/24
+    ipv6: {subnet_id: 0x1011, ra: true, gua: true}
+    dhcp4: {id: 11, pools: [192.168.129.50-192.168.129.200]}
+  untrusted:
+    name: lan-vlan22
+    interface: lan
+    vlan: 22
+    ipv4: 192.168.8.0/24
+    ipv6: {subnet_id: 0x1022, ra: true, gua: true}
+    dhcp4:
+      id: 22
+      pools: [192.168.8.201-192.168.8.207, 192.168.8.224-192.168.8.250, 192.168.8.252-192.168.8.252]
+      reservations:
+        - {hostname: slzb-06m, mac: '78:e3:6d:e3:d6:7b', address: 192.168.8.21}
+        - {hostname: octo-cadlite, mac: '5c:01:3b:ea:d1:f4', address: 192.168.8.74}
+        - {hostname: wiserheat04c020, mac: 'fc:fe:c2:04:c0:20', address: 192.168.8.77}
+        - {hostname: airlytix-es1-15c7f4, mac: 'e8:6b:ea:15:c7:f4', address: 192.168.8.80}
+        - {hostname: server-cabinet-fan-controller, mac: 'e0:5a:1b:75:97:6c', address: 192.168.8.96}
+        - {hostname: qidi-q1-pro-1, mac: 'ec:75:0c:5f:8d:d4', address: 192.168.8.112}
+        - {hostname: everything-presence-one-ec614c, mac: '30:c9:22:ec:61:4c', address: 192.168.8.119}
+  infra:
+    name: lan-vlan23
+    interface: lan
+    vlan: 23
+    ipv4: 192.168.23.0/24
+    ipv6: {subnet_id: 0x1023, ra: true, gua: true}
+    dhcp4:
+      id: 23
+      pools: [192.168.23.121-192.168.23.199]
+      reservations:
+        - {hostname: usw-ultra, mac: 'f4:e2:c6:ad:f7:08', address: 192.168.23.40}
+        - {hostname: usw-pro-24, mac: '78:45:58:8e:2d:8b', address: 192.168.23.41}
+        - {hostname: u6-lite, mac: '24:5a:4c:1c:91:58', address: 192.168.23.42}
+        - {hostname: uk-ultra, mac: '9c:05:d6:7c:e0:f5', address: 192.168.23.43}
+    # Publisher/automation attachments grant no blanket trust.
+    additional_subnets: ['fd4a:12b7:bf00:ffff::60/124', 'fd4a:12b7:bf00:ffff::80/124']
+  security:
+    name: lan-vlan55
+    interface: lan
+    vlan: 55
+    ipv4: 192.168.157.0/24
+    ipv6: {subnet_id: 0x1055, ra: true, gua: true}
+    dhcp4:
+      id: 55
+      pools: [192.168.157.215-192.168.157.253]
+      # Frigate uses these camera addresses for video and control.
+      reservations:
+        - {hostname: front, mac: '9c:8e:cd:3c:32:21', address: 192.168.157.164}
+        - {hostname: camera-garden, mac: 'c4:3c:b0:67:92:8c', address: 192.168.157.214}
+        - {hostname: e1-1, mac: '44:37:0b:18:fd:1b', address: 192.168.157.189}
+  assessment:
+    name: lan-vlan98
+    interface: lan
+    vlan: 98
+    ipv4: 10.10.98.0/24
+    ipv6: {subnet_id: 0x1098, ra: true, gua: true}
+    dhcp4: {id: 98, pools: [10.10.98.100-10.10.98.199]}
+  # Physical management stays IPv4-only, with no LAN services or forwarding.
+  oob:
+    name: router-oob
+    interface: oob
+    role: management
+    ipv4: {subnet: 10.99.99.0/24, address: 10.99.99.11}
+
+# Groups name scopes; they grant no access. OOB is excluded from clients.
+groups:
+  clients:
+  - trusted
+  - guest
+  - untrusted
+  - infra
+  - security
+  - assessment
+  trusted_all:
+  - network: trusted
+    addresses:
+    - 192.168.47.0/24
+    - fd4a:12b7:bf00:1001::/64
+    - 2a02:8013:7df7:1001::/64
+    - fd7a:115c:a1e0::/48
+  infra_all:
+  - network: infra
+    addresses:
+    - 192.168.23.0/24
+    - fd4a:12b7:bf00:1023::/64
+    - 2a02:8013:7df7:1023::/64
+  internet_sources:
+  - network: trusted
+    addresses:
+    - 192.168.47.0/24
+    - 2a02:8013:7df7:1001::/64
+    - fd7a:115c:a1e0::/48
+  - network: guest
+    addresses:
+    - 192.168.129.0/24
+    - 2a02:8013:7df7:1011::/64
+  - network: infra
+    addresses:
+    - 192.168.23.0/24
+    - 2a02:8013:7df7:1023::/64
+  translated_sources:
+  - network: trusted
+    addresses:
+    - fd4a:12b7:bf00:1001::/64
+    - 2a02:8013:7df7:1001::/64
+    - fd7a:115c:a1e0::/48
+  - network: guest
+    addresses:
+    - fd4a:12b7:bf00:1011::/64
+    - 2a02:8013:7df7:1011::/64
+  - network: infra
+    addresses:
+    - fd4a:12b7:bf00:1023::/64
+    - 2a02:8013:7df7:1023::/64
+  ipv4_clients:
+  - network: trusted
+    addresses: 192.168.47.0/24
+  - network: guest
+    addresses: 192.168.129.0/24
+  - network: untrusted
+    addresses: 192.168.8.0/24
+  - network: infra
+    addresses: 192.168.23.0/24
+  - network: security
+    addresses: 192.168.157.0/24
+  - network: assessment
+    addresses: 10.10.98.0/24
+  workloads:
+  - fd4a:12b7:bf00:f000::/56
+  service_vips:
+  - fd4a:12b7:bf00:ff00::/60
+  vpn_clients:
+  - fd7a:115c:a1e0::/48
+  dns_writers:
+  - fd4a:12b7:bf00:ffff::64-fd4a:12b7:bf00:ffff::6e
+  homeassistant:
+  - fd4a:12b7:bf00:ffff::84
+  - fd4a:12b7:bf00:ffff::85
+  - fd4a:12b7:bf00:ffff::86
+  - fd4a:12b7:bf00:ffff::87
+  esphome:
+  - fd4a:12b7:bf00:ffff::88
+  - fd4a:12b7:bf00:ffff::89
+  - fd4a:12b7:bf00:ffff::8a
+  - fd4a:12b7:bf00:ffff::8b
+
+# Routing provides reachability; access rules provide permission.
+routing:
+  static_routes:
+    - {to: {group: service_vips}, network: infra, on_link: true}
+    - {to: 'fd4a:12b7:bf00:ffff::/64', network: infra, on_link: true}
+  bgp:
+    enabled: true
+    asn: 64513
+    network: infra
+    peer_groups:
+      lan_nodes:
+        remote_asn: 64512
+        import:
+          - {group: workloads, prefix_length: 64, purpose: network}
+          - {group: service_vips, prefix_length: 128, purpose: service, reply_mode: dsr}
+        maximum_prefixes: 65
+        # Ten pinned peers; no dynamic node admission or default-route import.
+        peers:
+          k3s-node-b-2: fd4a:12b7:bf00:1023:19d7:63b5:e40a:c8f1
+          k3s-node-a-1: fd4a:12b7:bf00:1023:3a9f:c1d:7e52:b801
+          k3s-node-a-2: fd4a:12b7:bf00:1023:7c21:46d9:b8a3:5f2
+          k3s-node-a-3: fd4a:12b7:bf00:1023:d15e:92f0:4c6a:b783
+          k3s-node-a-4: fd4a:12b7:bf00:1023:48b7:e31a:d9f:6c25
+          k3s-node-a-5: fd4a:12b7:bf00:1023:a62d:84f1:39e7:50bc
+          k3s-node-a-6: fd4a:12b7:bf00:1023:5e0a:b9c4:72d8:163f
+          k3s-node-b-1: fd4a:12b7:bf00:1023:c4f1:8e2a:965d:3074
+          k3s-node-b-3: fd4a:12b7:bf00:1023:8b35:fa01:72c6:e94d
+          k3s-node-c-1: fd4a:12b7:bf00:1023:f07a:2d8c:51b4:96e3
+        dynamic: {enabled: false}
+      vpn:
+        network: trusted
+        remote_asn: 64515
+        import: [{group: vpn_clients, exact: true, purpose: network}]
+        credential: vpn_bgp
+        hold_seconds: 9
+        dynamic: {enabled: true, range: 'fd4a:12b7:bf00:1001::e100/120', maximum_peers: 64}
+        services: [dns]
+  asymmetric_replies:
+    # The retired IPv4 VIP DSR exception is absent.
+    - name: Infrastructure TCP replies to workloads
+      mode: tcp_dsr
+      from: {network: infra, addresses: 'fd4a:12b7:bf00:1023::/64'}
+      to: {network: infra, group: workloads}
+    - name: Storage echo replies to workloads
+      mode: icmp_echo_reply
+      from: {network: infra, alias_target: storage}
+      to: {network: infra, group: workloads}
+translation:
+  # IPv6 clients reaching IPv4 destinations; public/private paths are separate.
+  nat64:
+    enabled: true
+    internet_pool: 10.10.224.0/20
+    private_pool: 10.10.208.0/20
+    retained_allocations:
+      fd4a:12b7:bf00:ffff::84: 10.10.223.132
+      fd4a:12b7:bf00:ffff::85: 10.10.223.133
+      fd4a:12b7:bf00:ffff::86: 10.10.223.134
+      fd4a:12b7:bf00:ffff::87: 10.10.223.135
+      fd4a:12b7:bf00:ffff::88: 10.10.223.136
+      fd4a:12b7:bf00:ffff::89: 10.10.223.137
+      fd4a:12b7:bf00:ffff::8a: 10.10.223.138
+      fd4a:12b7:bf00:ffff::8b: 10.10.223.139
+  # IPv4 clients reach only explicitly mapped IPv6 destinations.
+  # Neither translator enables access. Prefixes and packet plumbing are derived.
+  nat46:
+    enabled: true
+    pool: 10.10.200.0/24
+    mappings:
+      storage: {ipv4: 10.10.200.2, ipv6: 'fd4a:12b7:bf00:1023:1848:94a1:c2b7:6f2f'}
+      ingress: {ipv4: 10.10.200.3, ipv6: 'fd4a:12b7:bf00:ff00::10'}
+      plex: {ipv4: 10.10.200.6, ipv6: 'fd4a:12b7:bf00:ff00::20'}
+      jellyfin: {ipv4: 10.10.200.7, ipv6: 'fd4a:12b7:bf00:ff00::21'}
+      speed: {ipv4: 10.10.200.8, ipv6: 'fd4a:12b7:bf00:ff00::22'}
+      samba: {ipv4: 10.10.200.9, ipv6: 'fd4a:12b7:bf00:ff00::23'}
 services:
+  # Isolation, addresses, listeners, connectivity and service records are generated.
   dns:
+    domain: ourhouse.norgate.xyz
+    upstreams: ['2a07:a8c0::e1:ee2e', '2a07:a8c1::e1:ee2e']
+    blocked_domains: [leet-tracker.moe]
+    authoritative:
+      enabled: true
+      primary_zone: home.arpa
+      writers:
+        externaldns:
+          zone: ourhouse.norgate.xyz
+          sources: {network: infra, group: dns_writers}
+          key_name: externaldns-key
+          credential: externaldns_tsig
+          zone_transfer: true
+        samba_ad:
+          zone: ourhouse.norgate.xyz
+          sources: {network: infra, group: dns_writers}
+          key_name: samba-ad-key
+          credential: samba_ad_tsig
+      zones:
+        home.arpa:
+          records:
+            auth: {CNAME: ns1.home.arpa.}
+            router: {A: {network: oob}}
+            router-edge-1: {A: {network: oob}}
+            serial: {A: 10.99.99.2}
+            switch-access-1: {A: 10.99.99.30}
+            switch-core-1: {A: 10.99.99.20}
+        # Discovery serves the three child views. Their NS target needs both addresses.
+        devices.ourhouse.norgate.xyz:
+          records:
+            discovery-proxy: {A: 10.10.254.12, AAAA: 'fd4a:12b7:bf00:fe02::12'}
+        # Seed only absent data; preserve signed-update records and journals.
+        ourhouse.norgate.xyz:
+          persistent: true
+          records_from: [{bgp_peers: lan_nodes, suffix: servers}]
+          records:
+            dns: {AAAA: 'fd4a:12b7:bf00:fe02::10'}
+            ns1: {AAAA: 'fd4a:12b7:bf00:fe02::11'}
+            ntp: {AAAA: 'fd4a:12b7:bf00:fe02::40'}
+            ninetails: {CNAME: storage-node-1.servers.ourhouse.norgate.xyz.}
+            router: {A: {network: oob}}
+            router-edge-1: {A: {network: oob}}
+            serial.servers: {A: 10.99.99.2}
+            storage-node-1-nat46.servers:
+              A: {alias: storage}
+              AAAA: {alias: storage}
+            storage-node-1.servers:
+              A: 192.168.23.100
+              AAAA: {alias: storage}
+            unifi: {A: 172.16.1.2}
+  ntp:
+    upstreams: [0.uk.pool.ntp.org, 1.uk.pool.ntp.org, 2.uk.pool.ntp.org, 3.uk.pool.ntp.org]
+  discovery:
     enabled: true
-  dhcp4:
+    domain: devices.ourhouse.norgate.xyz
+    alias_prefix: oh-
+    # Security and physical management remain excluded.
+    networks: [trusted, guest, untrusted, infra, assessment]
+    additional_sources: [{network: infra, addresses: 'fd4a:12b7:bf00:ffff::60/124'}]
+    browse: [_esphomelib._tcp, _home-assistant._tcp]
+    external_publishers:
+      kubernetes:
+        network: infra
+        clients: {group: workloads}
+        addresses: {group: service_vips}
+    exclude: ['fd4a:12b7:bf00:e000::/112', 'fd4a:12b7:bf00:ffff::/64']
+    views: {trusted: trusted, untrusted: untrusted, infrastructure: infra}
+    default_view: untrusted
+identity:
+  directories:
+    devices:
+      enabled: true
+      url: ldap+starttls://[fd4a:12b7:bf00:ff00::32]:389
+      # The directory outpost admits only the router's managed RADIUS source.
+      source_service: radius
+      base_dn: OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+      bind_dn: cn=router-map-lookup,ou=users,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+      credential: directory_bind
+      ca_file: trust/router-directory-ca.pem
+  radius:
     enabled: true
+    network: infra
+    clients:
+      usw-ultra: {address: 192.168.23.40, kind: wired_mab, port: 5, credential: radius_usw_ultra}
+      unifi: {address: 192.168.23.0/24, kind: wireless_mac, credential: radius_unifi}
+    admission:
+      directory: devices
+      group_dn: cn=iot-esphome,ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+      network: untrusted
+    proxy: {address: 'fd4a:12b7:bf00:ff00::30', credential: radius_upstream}
+    # Only recently successful identities on this wired port qualify.
+    fallback: {enabled: true, clients: [usw-ultra]}
+  # This selects identity enforcement, without controller permissions.
+  policy: {enabled: true, directory: devices, networks: [untrusted]}
+
+# Ordered access runs behind mandatory source, protected-network and translation guards.
+# Owner permissions are static; directory matches deny without a fresh scoped grant.
+# Delegation limits constrain external grants, not administrator-owned access.
+# The final two broad pool permissions are explicit temporary local exceptions.
 access:
+  default: deny
+  delegation_limits:
+    networks:
+    - group: workloads
+    - 192.168.161.0/24
+    - 192.168.23.100/32
+    - fd4a:12b7:bf00:1023:1848:94a1:c2b7:6f2f/128
+    - 2a02:8013:7df7:1023:1848:94a1:c2b7:6f2f/128
+    endpoints:
+    - name: Network device management
+      addresses: 192.168.23.40/30
+      ports:
+      - 22
+      - 80
+      - 443
+      - 179
+      - 2379
+      - 2380
+      - 6443
+      - 10250
+      protocol: tcp
+    - name: Infrastructure API
+      addresses: fd4a:12b7:bf00:1023::5
+      ports:
+      - 6443
+      protocol: tcp
   rules:
-  - name: Allow home Internet access
-    action: allow
-    from: home
+  - name: Block known external host
+    action: deny
+    from:
+      group: clients
+    to:
+      network: uplink
+      addresses: 185.156.175.51/32
+  - name: Block sound system Internet access
+    action: deny
+    from:
+    - network: trusted
+      addresses: 192.168.47.173/32
+    - network: trusted
+      mac: 00:22:6c:66:7e:cb
     to: uplink
+  - name: Block Guest access to upstream private subnet
+    action: deny
+    from:
+      network: guest
+      # Include IPv6 clients explicitly so the same deny covers NAT64.
+      addresses: [192.168.129.0/24, 'fd4a:12b7:bf00:1011::/64', '2a02:8013:7df7:1011::/64']
+    to:
+      network: uplink
+      addresses: 172.16.1.0/24
+  - name: Block Untrusted access to upstream private subnet
+    action: deny
+    from:
+      network: untrusted
+      addresses: [192.168.8.0/24, 'fd4a:12b7:bf00:1022::/64', '2a02:8013:7df7:1022::/64']
+    to:
+      network: uplink
+      addresses: 172.16.1.0/24
+  - name: Block Security access to upstream private subnet
+    action: deny
+    from:
+      network: security
+      addresses: [192.168.157.0/24, 'fd4a:12b7:bf00:1055::/64', '2a02:8013:7df7:1055::/64']
+    to:
+      network: uplink
+      addresses: 172.16.1.0/24
+  - name: Allow Home Assistant to Untrusted
+    action: allow
+    from:
+      network: infra
+      group: homeassistant
+    to: untrusted
+    protocol:
+    - tcp
+    - udp
+    - icmp
+    authorization: owner
+  - name: Allow ESPHome to Untrusted
+    action: allow
+    from:
+      network: infra
+      group: esphome
+    to: untrusted
+    protocol:
+    - tcp
+    - udp
+    - icmp
+    authorization: owner
+  - name: Require device policy for other automation traffic
+    action: allow
+    from:
+    - group: homeassistant
+    - group: esphome
+    to: any
+    authorization: directory
+  - name: Require device policy for automation callbacks
+    action: allow
+    from: any
+    to:
+    - group: homeassistant
+    - group: esphome
+    authorization: directory
+  - name: Allow Trusted to Infrastructure
+    action: allow
+    from:
+      group: trusted_all
+    to:
+      group: infra_all
+  - name: Allow Infrastructure to Trusted
+    action: allow
+    from:
+      group: infra_all
+    to:
+      group: trusted_all
+  - name: Allow Trusted to Untrusted host 192.168.8.112
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: untrusted
+      addresses: 192.168.8.112/32
+  - name: Allow Untrusted host 192.168.8.112 to Trusted
+    action: allow
+    from:
+      network: untrusted
+      addresses: 192.168.8.112/32
+    to:
+      network: trusted
+      addresses: 192.168.47.0/24
+  - name: Allow Trusted to Security host 192.168.157.214
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: security
+      addresses: 192.168.157.214/32
+  - name: Allow Security host 192.168.157.214 to Trusted
+    action: allow
+    from:
+      network: security
+      addresses: 192.168.157.214/32
+    to:
+      network: trusted
+      addresses: 192.168.47.0/24
+  - name: Allow Trusted web access to 192.168.8.77
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: untrusted
+      addresses: 192.168.8.77/32
+    protocol: tcp
+    ports:
+    - 80
+    - 443
+  - name: Allow Trusted device access to 192.168.8.80
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: untrusted
+      addresses: 192.168.8.80/32
+    protocol: tcp
+    ports:
+    - 80
+    - 6053
+    - 8266
+    - 3232
+  - name: Allow Trusted device access to 192.168.8.119
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: untrusted
+      addresses: 192.168.8.119/32
+    protocol: tcp
+    ports:
+    - 80
+    - 6053
+    - 8266
+    - 3232
+  - name: Allow Trusted device access to 192.168.8.96
+    action: allow
+    from:
+      network: trusted
+      addresses: 192.168.47.0/24
+    to:
+      network: untrusted
+      addresses: 192.168.8.96/32
+    protocol: tcp
+    ports:
+    - 80
+    - 6053
+    - 8266
+    - 3232
+  - name: Allow Trusted Guest and Infrastructure Internet access
+    action: allow
+    from:
+      group: internet_sources
+    to: uplink
+  - name: Allow selected networks to IPv6 translation prefixes
+    action: allow
+    from:
+      group: translated_sources
+    to:
+      translation: nat64
+  - name: Allow Infrastructure to workload prefixes
+    action: allow
+    from:
+      network: infra
+      addresses: fd4a:12b7:bf00:1023::/64
+    to:
+      network: infra
+      group: workloads
+  - name: Allow workload prefixes to Infrastructure
+    action: allow
+    from:
+      network: infra
+      group: workloads
+    to:
+      network: infra
+      addresses: fd4a:12b7:bf00:1023::/64
+  - name: Temporary broad service VIP pool access
+    action: allow
+    from:
+      group: clients
+    to:
+      network: infra
+      group: service_vips
+  - name: Temporary broad IPv4 alias pool access
+    action: allow
+    from:
+      group: ipv4_clients
+    to:
+      translation: nat46
+
+# Preserve OOB-only administration and both original FIDO public keys.
 administration:
+  username: admin
+  ssh_port: 22
+  host_key_state: /var/lib/homelab-router/ssh-host-keys
+  # Keep authenticated elevation and serial recovery for this owner image.
+  # Other images may set this to disabled to compile out every human root path.
+  root_access: enabled
   networks:
-  - home
+  - oob
   authorized_keys:
-  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFhpcHJoRXhhbXBsZU9ubHlOb3RBVXNlcklkZW50aXR5
+  - 'sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIBeCCauRFgpv/AFvSberBXbYEguBg3TACJRCl0J1U+OVAAAABHNzaDo= ssh:'
+  - 'sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIKfUUtF+gigA4LgomI6KMjB5CznBIhsYexMlsjWghCECAAAABHNzaDo= ssh:'
+  serial:
+    enabled: true
+    tty: ttyS0
+    timeout_seconds: 300
+
+# Credential names bind to protected runtime secrets; values never enter this file.
+observability:
+  metrics:
+    enabled: true
+    clients:
+      - {network: infra, addresses: ['fd4a:12b7:bf00:f000::/56', '2a02:8013:7df7:1023::/64']}
+  logs:
+    enabled: true
+    endpoint: https://[fd4a:12b7:bf00:ff00::31]/otlp
+    tls_server_name: loki-ingest.ourhouse.norgate.xyz
+    username: router-edge-1
+    credential: log_ingest
+  snmp:
+    enabled: true
+    username: librenms-router
+    credential: snmp_user
+    clients:
+      - addresses: ['fd4a:12b7:bf00:f000::/56', '2a02:8013:7df7:1023::/64', 'fd4a:12b7:bf00:ffff::56/128', 'fd4a:12b7:bf00:ffff::57/128']
+  # WAN detection only; no inline blocking or unapproved rule downloads.
+  ids: {enabled: true}
+
+# Deferred for the first deployment: console and its private Prometheus are unfinished.
+# Core metrics, logging and SNMP above remain enabled.
+extensions: [{id: homelab-console, enabled: false}]
+
+# Public directory CA, fetched from the current cert-manager CertificateRequest.
+# Reviewed DER SHA-256: 473b49e081b82a10a850807bbc0288cab12ac5741296584be8b15e9a8a78f3e5
+# Build-time trust input only; no CA private key or Kubernetes credential is included.
+runtime:
+  trust:
+    trust/router-directory-ca.pem: |
+      -----BEGIN CERTIFICATE-----
+      MIIFKDCCAxCgAwIBAgIUB6LTGK1V7YiBdb9K0/TLwlNxVmAwDQYJKoZIhvcNAQEN
+      BQAwLDEqMCgGA1UEAxMhT3VyaG91c2UgUm91dGVyIERpcmVjdG9yeSBSb290IENB
+      MB4XDTI2MTAxMDEzMDcwNFoXDTM2MTAwNzEzMDcwNFowLDEqMCgGA1UEAxMhT3Vy
+      aG91c2UgUm91dGVyIERpcmVjdG9yeSBSb290IENBMIICIjANBgkqhkiG9w0BAQEF
+      AAOCAg8AMIICCgKCAgEA5JeOvL5COG5rt/OoTxNS/MKHhAcPHP/0P7wvHy5w1aH1
+      bJ08OeCPX8gzxkHN++S4brpqdQ1aM+elEp4J/RBneAtoEDc5vUnUW6X0zfbY8ueZ
+      BsrRqWMVVl+jh2mIvO3m1TgS/Wjr8PdIWHnIx0xUyQGZjbYGTHVKEEb5iGvTZCuh
+      Sbga9VkejWHyfEesznSu/bMs4nyomW9pnZp1K43mc7TykoPIddG8Uv3D+D1e188T
+      wG0TogcV/5tnGFcHmm2PcRh2KmETQsgrDoPlDEPB4YAY2HdSFRrrnJWju3oxsPTG
+      t+OV0rw4bnEIh+Uu0n71pH7LbwXBQ4NIiaSabueytmJrBAUGX1ngT5luGoL/kfG+
+      fep5yfYMUVuXkX1GRNWAKYbUghh4OCmbjxFQqNz8hrLZY/oRWrEdFOhqrJ2KcsIm
+      onLLZTUiLCKDHF1Xsbd6roUYe64SFFFLFTd38IOvem17g+PxBEkV3M077vvMfc3Z
+      6B+WcENcM9T+OSHRiHUbKiyw+iugWs8foONDuwyogcCSzDjdJZcuwbY/c6E5v51D
+      9wN/ri4iSNn6Lh3/iiDefV6bgP0rSYthvh7mlCPTSPymgT2CT8zqv622l4Gd8q2u
+      z+saQWrNtb4CgjDSMdy6EZs4qzo1gba+e0ls61z5ElUW008C+wbev4q55jpLDa8C
+      AwEAAaNCMEAwDgYDVR0PAQH/BAQDAgEGMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0O
+      BBYEFCvZHWQrNr7zNmgq4dkVJipss/3cMA0GCSqGSIb3DQEBDQUAA4ICAQBTGWE/
+      mn0Qrcs1Lrc3BBHV/hn2ohtnVs3o32TPpjzrhS6Tkwt1mDwdjDo6LWf03H7zNgxM
+      qwdM2NKGT0wPatOnM+GWvRUhK0o9S5OmQIiVBsKDayeb+kJSnlNPs0BHRfS2f4DT
+      h7R9Pv1TSxEH4qKEqH9cVbp1H6J5nm52GkIYAdPYw6zjsompvntg7Rnx7TCpNtKC
+      OBMkdVvagKRHIZsimw3+PcfCj7/InEiLPPlT+oFgllQ9cYAnXS8AVNwBRgfPaP9p
+      flrY/wmHhTGGwb8hBhQWSyz1llGme/IM7totrDO2eRS8duRPFZL9k6Ys3Il1n3gR
+      B9KqaJcSa4wPfgC5L1lSIMi1a/crdsn/pGBG09g5pwa3qGMgoqmJFBhgZra80HUw
+      LOpVPgui1D9ZRAzH/kFa6FmkOMtAgJD9XTWsQwqrz7MR7IPELsV3faRXujotj+fE
+      zvYEQiep4rBn9In08ZYM7qXO5oSWz+7uLNDJd0ucJvBmkOZqv8FXOlmci9Wx+dv6
+      GFLt5z+yGj2v/HXTQkWFSwg/foDtxxsk9gaIKZYm5UMEYc637SU5dHmfef6lhrnJ
+      JdOG+yKvPNGl/0ThsbNz9VHwBSVLHIu5BzISZpv2ehsew2/FnnTIjjKuYDpNF2Uo
+      BI72yzA48l6AQd57YM+w2e/9hvbWzOZiUIQtEw==
+      -----END CERTIFICATE-----
+
+credentials:
+  directory_bind: "${LANRITH_SERVICE_DIRECTORY_BIND}"
+  externaldns_tsig: "${LANRITH_SERVICE_EXTERNALDNS_TSIG}"
+  log_ingest: "${LANRITH_SERVICE_LOG_INGEST}"
+  radius_unifi: "${LANRITH_SERVICE_RADIUS_UNIFI}"
+  radius_upstream: "${LANRITH_SERVICE_RADIUS_UPSTREAM}"
+  radius_usw_ultra: "${LANRITH_SERVICE_RADIUS_USW_ULTRA}"
+  samba_ad_tsig: "${LANRITH_SERVICE_SAMBA_AD_TSIG}"
+  snmp_user: "${LANRITH_SERVICE_SNMP_USER}"
+  vpn_bgp: "${LANRITH_SERVICE_VPN_BGP}"
+
+release:
+  image_id: ourhouse-router
+  sequence_floor: 0
