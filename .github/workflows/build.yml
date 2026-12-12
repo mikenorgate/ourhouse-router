@@ -26,12 +26,12 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: Lanrith/lanrith/.github/workflows/consumer.yml@bc41a8266e214009346fab7d6dbb45bd7a8de398
+    uses: Lanrith/lanrith/.github/workflows/consumer.yml@714035b68220e1919478190c872c31cc1b5d0bf2
     with:
       publish: false
       signing-profile: ${{ vars.LANRITH_SIGNING_PROFILE || 'protected' }}
 # BEGIN Lanrith release jobs (generated from the pinned platform)
-# body sha256 890157574ef4ca7a18a7fc7d9040a93a7bb5a5ce5a215336a164ba0373c821bc
+# body sha256 27b0a2a3cd7c49a52e09df1439ca98e0dc84a2a7cee6a455af95c08f2ec68438
   sign:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: image
@@ -50,7 +50,7 @@ jobs:
     steps:
       - name: Bind the trusted reusable workflow identity
         env:
-          WORKFLOW_COMMIT: 'bc41a8266e214009346fab7d6dbb45bd7a8de398'
+          WORKFLOW_COMMIT: '714035b68220e1919478190c872c31cc1b5d0bf2'
         run: |
           [[ "$WORKFLOW_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           printf 'LANRITH_WORKFLOW_COMMIT=%s\n' "$WORKFLOW_COMMIT" >> "$GITHUB_ENV"
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'bc41a8266e214009346fab7d6dbb45bd7a8de398'
+          ref: '714035b68220e1919478190c872c31cc1b5d0bf2'
           path: tools
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -76,8 +76,15 @@ jobs:
           echo "$RUNNER_TEMP/release-tools" >> "$GITHUB_PATH"
       - name: Install the config parser
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes python3-yaml
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=/dev/null
+            -o Acquire::Retries=3
+            -o APT::Update::Error-Mode=any
+          )
+          sudo apt-get "${apt_options[@]}" update -qq
+          sudo apt-get "${apt_options[@]}" install --yes python3-yaml
       - name: Check the selected private signing profile
         run: python3 tools/scripts/build/consumer.py check-setup --owner owner
       - id: admission
@@ -224,7 +231,7 @@ jobs:
     steps:
       - name: Bind the trusted reusable workflow identity
         env:
-          WORKFLOW_COMMIT: 'bc41a8266e214009346fab7d6dbb45bd7a8de398'
+          WORKFLOW_COMMIT: '714035b68220e1919478190c872c31cc1b5d0bf2'
         run: |
           [[ "$WORKFLOW_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           printf 'LANRITH_WORKFLOW_COMMIT=%s\n' "$WORKFLOW_COMMIT" >> "$GITHUB_ENV"
@@ -235,7 +242,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'bc41a8266e214009346fab7d6dbb45bd7a8de398'
+          ref: '714035b68220e1919478190c872c31cc1b5d0bf2'
           path: tools
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -245,8 +252,15 @@ jobs:
           merge-multiple: true
       - name: Install the config parser
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes python3-yaml
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=/dev/null
+            -o Acquire::Retries=3
+            -o APT::Update::Error-Mode=any
+          )
+          sudo apt-get "${apt_options[@]}" update -qq
+          sudo apt-get "${apt_options[@]}" install --yes python3-yaml
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tools/.go-version
@@ -294,12 +308,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'bc41a8266e214009346fab7d6dbb45bd7a8de398'
+          ref: '714035b68220e1919478190c872c31cc1b5d0bf2'
           path: tools
           persist-credentials: false
       - name: Publish the owner deployment release
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install --yes python3-yaml
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          apt_options=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=/dev/null
+            -o Acquire::Retries=3
+            -o APT::Update::Error-Mode=any
+          )
+          sudo apt-get "${apt_options[@]}" update -qq
+          sudo apt-get "${apt_options[@]}" install --yes python3-yaml
           PYTHONPATH=tools /usr/bin/python3 -m scripts.release.publish_owner
 # END Lanrith release jobs
