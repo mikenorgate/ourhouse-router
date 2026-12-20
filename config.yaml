@@ -53,6 +53,8 @@ addressing:
 networks:
   # Shorthand selects .1/::1 gateways. Pools enable DHCPv4.
   # RA and GUA are independent; all six LANs retain dual stack.
+  # Firewalla routes the downstream /64s via our WAN address. Advertise
+  # a default route only on the three LANs in internet_sources.
   # Fixed assignments are outside the dynamic pools and are used by device access rules.
   # Retain Kea subnet IDs so existing leases keep their network identity.
   trusted:
@@ -61,6 +63,7 @@ networks:
     vlan: 1
     ipv4: 192.168.47.0/24
     ipv6: {subnet_id: 0x1001, ra: true, gua: true}
+    ipv6_delivery: routed
     dhcp4:
       id: 1
       pools: [192.168.47.201-192.168.47.207, 192.168.47.224-192.168.47.250, 192.168.47.252-192.168.47.252]
@@ -72,6 +75,7 @@ networks:
     vlan: 11
     ipv4: 192.168.129.0/24
     ipv6: {subnet_id: 0x1011, ra: true, gua: true}
+    ipv6_delivery: routed
     dhcp4: {id: 11, pools: [192.168.129.50-192.168.129.200]}
   untrusted:
     name: lan-vlan22
@@ -96,6 +100,7 @@ networks:
     vlan: 23
     ipv4: 192.168.23.0/24
     ipv6: {subnet_id: 0x1023, ra: true, gua: true}
+    ipv6_delivery: routed
     dhcp4:
       id: 23
       pools: [192.168.23.121-192.168.23.199]
