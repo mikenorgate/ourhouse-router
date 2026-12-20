@@ -35,7 +35,7 @@
   "manifest_sha256": "e97df4afb39d1d3c1e113107397f5d0da54e46a626da2030e9cc9ca56a96d4c0",
   "repository": "Lanrith/lanrith",
   "schema": 1,
-  "security_workflow_commit": "be8ccfc27af455c177708a0652fe936c0123ec88",
+  "security_workflow_commit": "46a4f886eb0c4bbdcdcf957dd7c915b8cea47c29",
   "signer_commit": "be8ccfc27af455c177708a0652fe936c0123ec88",
   "source_commit": "be8ccfc27af455c177708a0652fe936c0123ec88",
   "version": "v0.1.62"
