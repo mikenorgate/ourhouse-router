@@ -26,8 +26,8 @@ hardware:
       page_size_mib: 1024
       pages: 2
   interfaces:
-    # WAN retains the upstream link's required MTU.
-    wan: {name: enp7s0, match: {mac: 'a0:10:a3:a8:02:f3'}, mtu: 1492}
+    # Ethernet carries 1492 bytes of IP and 8 bytes of PPPoE overhead.
+    wan: {name: enp7s0, match: {mac: 'a0:10:a3:a8:02:f3'}, mtu: 1500}
     # Every LAN below is tagged, including VLAN 1.
     lan: {name: enp8s0, match: {mac: 'a0:10:a3:a8:02:f4'}}
     oob: {name: router-oob, match: {mac: '18:c0:4d:8d:92:25'}}
@@ -37,13 +37,18 @@ hardware:
   watchdog: disabled
 uplink:
   interface: wan
-  ipv4: {address: 192.168.82.2/24, gateway: 192.168.82.1}
-  ipv6:
-    address: 2a02:8013:7df7::2/48
-    gateway: 2a02:8013:7df7::1
-    downstream_prefix: 2a02:8013:7df7::/48
-    # Proxy neighbour discovery supplies connectivity, not permission.
-    delivery: on_link
+  mtu: 1492
+  mru: 1492
+  pppoe:
+    username_credential: pppoe_username
+    password_credential: pppoe_password
+  ipv4: ipcp
+  # Use SLAAC on the ISP's WAN /64 and request the separate routed /48.
+  ipv6: ra
+  dhcpv6_duid: uuid
+  prefix_delegation:
+    expected_prefix: 2a02:8013:7df7::/48
+  masquerade: true
   upload_mbps: 100
   private_services: [172.16.1.2]
 addressing:
@@ -52,9 +57,8 @@ addressing:
   services: {ipv4: 10.10.254.0/24, ipv6: 'fd4a:12b7:bf00:fe02::/64'}
 networks:
   # Shorthand selects .1/::1 gateways. Pools enable DHCPv4.
-  # RA and GUA are independent; all six LANs retain dual stack.
-  # Firewalla routes the downstream /64s via our WAN address. Advertise
-  # a default route only on the three LANs in internet_sources.
+  # All six LANs retain dual stack and receive a delegated /64. The three LANs in
+  # internet_sources advertise a default route while delegation is active.
   # Fixed assignments are outside the dynamic pools and are used by device access rules.
   # Retain Kea subnet IDs so existing leases keep their network identity.
   trusted:
@@ -83,6 +87,7 @@ networks:
     vlan: 22
     ipv4: 192.168.8.0/24
     ipv6: {subnet_id: 0x1022, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4:
       id: 22
       pools: [192.168.8.201-192.168.8.207, 192.168.8.224-192.168.8.250, 192.168.8.252-192.168.8.252]
@@ -117,6 +122,7 @@ networks:
     vlan: 55
     ipv4: 192.168.157.0/24
     ipv6: {subnet_id: 0x1055, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4:
       id: 55
       pools: [192.168.157.215-192.168.157.253]
@@ -131,6 +137,7 @@ networks:
     vlan: 98
     ipv4: 10.10.98.0/24
     ipv6: {subnet_id: 0x1098, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4: {id: 98, pools: [10.10.98.100-10.10.98.199]}
   # Physical management stays IPv4-only, with no LAN services or forwarding.
   oob:
@@ -738,6 +745,8 @@ credentials:
   directory_bind: "${LANRITH_SERVICE_DIRECTORY_BIND}"
   externaldns_tsig: "${LANRITH_SERVICE_EXTERNALDNS_TSIG}"
   log_ingest: "${LANRITH_SERVICE_LOG_INGEST}"
+  pppoe_username: "${LANRITH_SERVICE_PPPOE_USERNAME}"
+  pppoe_password: "${LANRITH_SERVICE_PPPOE_PASSWORD}"
   radius_unifi: "${LANRITH_SERVICE_RADIUS_UNIFI}"
   radius_usw_ultra: "${LANRITH_SERVICE_RADIUS_USW_ULTRA}"
   samba_ad_tsig: "${LANRITH_SERVICE_SAMBA_AD_TSIG}"
