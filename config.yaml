@@ -465,6 +465,20 @@ access:
     to:
       network: uplink
       addresses: 172.16.1.0/24
+  # Discovery can precede enrollment. Only the reserved devices' native API
+  # accepts controller connections without a current or historical identity.
+  - name: Allow controller API access to reserved ESPHome devices
+    action: allow
+    from:
+    - {network: infra, group: homeassistant}
+    - {network: infra, group: esphome}
+    to:
+      network: untrusted
+      addresses: [192.168.8.80, 192.168.8.96, 192.168.8.119]
+    protocol: tcp
+    ports: [6053]
+    authorization: owner
+    allow_unbound_destination: true
   - name: Allow Home Assistant to Untrusted
     action: allow
     from:
