@@ -26,8 +26,8 @@ hardware:
       page_size_mib: 1024
       pages: 2
   interfaces:
-    # WAN retains the upstream link's required MTU.
-    wan: {name: enp7s0, match: {mac: 'a0:10:a3:a8:02:f3'}, mtu: 1492}
+    # Ethernet carries 1492 bytes of IP and 8 bytes of PPPoE overhead.
+    wan: {name: enp7s0, match: {mac: 'a0:10:a3:a8:02:f3'}, mtu: 1500}
     # Every LAN below is tagged, including VLAN 1.
     lan: {name: enp8s0, match: {mac: 'a0:10:a3:a8:02:f4'}}
     oob: {name: router-oob, match: {mac: '18:c0:4d:8d:92:25'}}
@@ -37,13 +37,17 @@ hardware:
   watchdog: disabled
 uplink:
   interface: wan
-  ipv4: {address: 192.168.82.2/24, gateway: 192.168.82.1}
-  ipv6:
-    address: 2a02:8013:7df7::2/48
-    gateway: 2a02:8013:7df7::1
-    downstream_prefix: 2a02:8013:7df7::/48
-    # Proxy neighbour discovery supplies connectivity, not permission.
-    delivery: on_link
+  mtu: 1492
+  mru: 1492
+  pppoe:
+    username_credential: pppoe_username
+    password_credential: pppoe_password
+  ipv4: ipcp
+  # Use SLAAC on the ISP's WAN /64 and request the separate routed /48.
+  ipv6: ra
+  dhcpv6_duid: uuid
+  prefix_delegation: {hint: 48}
+  masquerade: true
   upload_mbps: 100
   private_services: [172.16.1.2]
 addressing:
@@ -52,9 +56,8 @@ addressing:
   services: {ipv4: 10.10.254.0/24, ipv6: 'fd4a:12b7:bf00:fe02::/64'}
 networks:
   # Shorthand selects .1/::1 gateways. Pools enable DHCPv4.
-  # RA and GUA are independent; all six LANs retain dual stack.
-  # Firewalla routes the downstream /64s via our WAN address. Advertise
-  # a default route only on the three LANs in internet_sources.
+  # All six LANs retain dual stack and receive a delegated /64. The three LANs in
+  # internet_sources advertise a default route while delegation is active.
   # Fixed assignments are outside the dynamic pools and are used by device access rules.
   # Retain Kea subnet IDs so existing leases keep their network identity.
   trusted:
@@ -83,6 +86,7 @@ networks:
     vlan: 22
     ipv4: 192.168.8.0/24
     ipv6: {subnet_id: 0x1022, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4:
       id: 22
       pools: [192.168.8.201-192.168.8.207, 192.168.8.224-192.168.8.250, 192.168.8.252-192.168.8.252]
@@ -117,6 +121,7 @@ networks:
     vlan: 55
     ipv4: 192.168.157.0/24
     ipv6: {subnet_id: 0x1055, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4:
       id: 55
       pools: [192.168.157.215-192.168.157.253]
@@ -131,6 +136,7 @@ networks:
     vlan: 98
     ipv4: 10.10.98.0/24
     ipv6: {subnet_id: 0x1098, ra: true, gua: true}
+    ipv6_delivery: local
     dhcp4: {id: 98, pools: [10.10.98.100-10.10.98.199]}
   # Physical management stays IPv4-only, with no LAN services or forwarding.
   oob:
@@ -148,47 +154,50 @@ groups:
   - infra
   - security
   - assessment
+  # Global IPv6 is scoped to each named LAN. Its only global addresses
+  # are the current delegated /64, enforced by the live WAN firewall sets.
+  # Static routes and BGP imports here use only private address space.
   trusted_all:
   - network: trusted
     addresses:
     - 192.168.47.0/24
     - fd4a:12b7:bf00:1001::/64
-    - 2a02:8013:7df7:1001::/64
+    - 2000::/3
     - fd7a:115c:a1e0::/48
   infra_all:
   - network: infra
     addresses:
     - 192.168.23.0/24
     - fd4a:12b7:bf00:1023::/64
-    - 2a02:8013:7df7:1023::/64
+    - 2000::/3
   internet_sources:
   - network: trusted
     addresses:
     - 192.168.47.0/24
-    - 2a02:8013:7df7:1001::/64
+    - 2000::/3
     - fd7a:115c:a1e0::/48
   - network: guest
     addresses:
     - 192.168.129.0/24
-    - 2a02:8013:7df7:1011::/64
+    - 2000::/3
   - network: infra
     addresses:
     - 192.168.23.0/24
-    - 2a02:8013:7df7:1023::/64
+    - 2000::/3
   translated_sources:
   - network: trusted
     addresses:
     - fd4a:12b7:bf00:1001::/64
-    - 2a02:8013:7df7:1001::/64
+    - 2000::/3
     - fd7a:115c:a1e0::/48
   - network: guest
     addresses:
     - fd4a:12b7:bf00:1011::/64
-    - 2a02:8013:7df7:1011::/64
+    - 2000::/3
   - network: infra
     addresses:
     - fd4a:12b7:bf00:1023::/64
-    - 2a02:8013:7df7:1023::/64
+    - 2000::/3
   ipv4_clients:
   - network: trusted
     addresses: 192.168.47.0/24
@@ -405,7 +414,6 @@ access:
     - 192.168.161.0/24
     - 192.168.23.100/32
     - fd4a:12b7:bf00:1023:1848:94a1:c2b7:6f2f/128
-    - 2a02:8013:7df7:1023:1848:94a1:c2b7:6f2f/128
     endpoints:
     - name: Network device management
       addresses: 192.168.23.40/30
@@ -445,7 +453,7 @@ access:
     from:
       network: guest
       # Include IPv6 clients explicitly so the same deny covers NAT64.
-      addresses: [192.168.129.0/24, 'fd4a:12b7:bf00:1011::/64', '2a02:8013:7df7:1011::/64']
+      addresses: [192.168.129.0/24, 'fd4a:12b7:bf00:1011::/64', '2000::/3']
     to:
       network: uplink
       addresses: 172.16.1.0/24
@@ -453,7 +461,7 @@ access:
     action: deny
     from:
       network: untrusted
-      addresses: [192.168.8.0/24, 'fd4a:12b7:bf00:1022::/64', '2a02:8013:7df7:1022::/64']
+      addresses: [192.168.8.0/24, 'fd4a:12b7:bf00:1022::/64', '2000::/3']
     to:
       network: uplink
       addresses: 172.16.1.0/24
@@ -461,7 +469,7 @@ access:
     action: deny
     from:
       network: security
-      addresses: [192.168.157.0/24, 'fd4a:12b7:bf00:1055::/64', '2a02:8013:7df7:1055::/64']
+      addresses: [192.168.157.0/24, 'fd4a:12b7:bf00:1055::/64', '2000::/3']
     to:
       network: uplink
       addresses: 172.16.1.0/24
@@ -674,10 +682,11 @@ administration:
 
 # Credential names bind to protected runtime secrets; values never enter this file.
 observability:
+  # Use stable Infrastructure ULAs for local monitoring across renewals.
   metrics:
     enabled: true
     clients:
-      - {network: infra, addresses: ['fd4a:12b7:bf00:f000::/56', '2a02:8013:7df7:1023::/64']}
+      - {network: infra, addresses: ['fd4a:12b7:bf00:f000::/56', 'fd4a:12b7:bf00:1023::/64']}
   logs:
     enabled: true
     endpoint: https://[fd4a:12b7:bf00:ff00::31]/otlp
@@ -689,7 +698,7 @@ observability:
     username: librenms-router
     credential: snmp_user
     clients:
-      - addresses: ['fd4a:12b7:bf00:f000::/56', '2a02:8013:7df7:1023::/64', 'fd4a:12b7:bf00:ffff::56/128', 'fd4a:12b7:bf00:ffff::57/128']
+      - addresses: ['fd4a:12b7:bf00:f000::/56', 'fd4a:12b7:bf00:1023::/64', 'fd4a:12b7:bf00:ffff::56/128', 'fd4a:12b7:bf00:ffff::57/128']
   # WAN detection only; no inline blocking or unapproved rule downloads.
   ids: {enabled: true}
 
@@ -738,6 +747,8 @@ credentials:
   directory_bind: "${LANRITH_SERVICE_DIRECTORY_BIND}"
   externaldns_tsig: "${LANRITH_SERVICE_EXTERNALDNS_TSIG}"
   log_ingest: "${LANRITH_SERVICE_LOG_INGEST}"
+  pppoe_username: "${LANRITH_SERVICE_PPPOE_USERNAME}"
+  pppoe_password: "${LANRITH_SERVICE_PPPOE_PASSWORD}"
   radius_unifi: "${LANRITH_SERVICE_RADIUS_UNIFI}"
   radius_usw_ultra: "${LANRITH_SERVICE_RADIUS_USW_ULTRA}"
   samba_ad_tsig: "${LANRITH_SERVICE_SAMBA_AD_TSIG}"
