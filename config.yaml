@@ -85,7 +85,7 @@ networks:
     ipv6: {subnet_id: 0x1022, ra: true, gua: true}
     dhcp4:
       id: 22
-      pools: [192.168.8.201-192.168.8.207, 192.168.8.224-192.168.8.250, 192.168.8.252-192.168.8.252]
+      pools: [192.168.8.202-192.168.8.207, 192.168.8.224-192.168.8.250, 192.168.8.252-192.168.8.252]
       reservations:
         - {hostname: slzb-06m, mac: '78:e3:6d:e3:d6:7b', address: 192.168.8.21}
         - {hostname: octo-cadlite, mac: '5c:01:3b:ea:d1:f4', address: 192.168.8.74}
@@ -94,6 +94,7 @@ networks:
         - {hostname: server-cabinet-fan-controller, mac: 'e0:5a:1b:75:97:6c', address: 192.168.8.96}
         - {hostname: qidi-q1-pro-1, mac: 'ec:75:0c:5f:8d:d4', address: 192.168.8.112}
         - {hostname: everything-presence-one-ec614c, mac: '30:c9:22:ec:61:4c', address: 192.168.8.119}
+        - {hostname: hp-officejet-7720, mac: '38:ca:84:a9:39:3f', address: 192.168.8.201}
   infra:
     name: lan-vlan23
     interface: lan
@@ -527,6 +528,12 @@ access:
       group: infra_all
     to:
       group: trusted_all
+  - name: Allow Trusted printing to HP OfficeJet Pro 7720
+    action: allow
+    from: {network: trusted, addresses: 192.168.47.0/24}
+    to: {network: untrusted, addresses: 192.168.8.201/32}
+    protocol: tcp
+    ports: [631, 9100]
   - name: Allow Trusted to Untrusted host 192.168.8.112
     action: allow
     from:
