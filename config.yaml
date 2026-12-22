@@ -613,6 +613,13 @@ access:
     - 6053
     - 8266
     - 3232
+  # Delegate service selection and membership to Authentik. No grant means drop.
+  - name: Delegate Trusted client access to enrolled Untrusted devices
+    action: allow
+    authorization: directory
+    from: {network: trusted}
+    to: {network: untrusted}
+    protocol: [tcp, udp]
   - name: Allow Trusted Guest and Infrastructure Internet access
     action: allow
     from:
