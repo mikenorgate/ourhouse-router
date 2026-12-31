@@ -345,7 +345,7 @@ services:
               A: {alias: storage}
               AAAA: {alias: storage}
             storage-node-1.servers:
-              A: 192.168.23.100
+              A: {alias: storage}
               AAAA: {alias: storage}
             unifi: {A: 172.16.1.2}
   ntp:
