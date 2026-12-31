@@ -268,6 +268,12 @@ routing:
       mode: icmp_echo_reply
       from: {network: infra, alias_target: storage}
       to: {network: infra, group: workloads}
+    # The DC returns directly to storage on the same VLAN. The router
+    # sees the original SYN and the NAS ACK, but never the SYN-ACK.
+    - name: Storage TCP acknowledgements to Samba AD
+      mode: tcp_dsr
+      from: {network: infra, alias_target: storage}
+      to: {network: infra, alias_target: samba}
 translation:
   # IPv6 clients reaching IPv4 destinations; public/private paths are separate.
   nat64:
@@ -345,7 +351,7 @@ services:
               A: {alias: storage}
               AAAA: {alias: storage}
             storage-node-1.servers:
-              A: 192.168.23.100
+              A: {alias: storage}
               AAAA: {alias: storage}
             unifi: {A: 172.16.1.2}
   ntp:
