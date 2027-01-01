@@ -261,10 +261,12 @@ routing:
   asymmetric_replies:
     # The retired IPv4 VIP DSR exception is absent.
     - name: Infrastructure TCP replies to workloads
+      authorization: owner
       mode: tcp_dsr
       from: {network: infra, addresses: 'fd4a:12b7:bf00:1023::/64'}
       to: {network: infra, group: workloads}
     - name: Storage echo replies to workloads
+      authorization: owner
       mode: icmp_echo_reply
       from: {network: infra, alias_target: storage}
       to: {network: infra, group: workloads}
@@ -372,7 +374,6 @@ identity:
       enabled: true
       url: ldap+starttls://[fd4a:12b7:bf00:ff00::32]:389
       # The directory outpost admits only the router's managed RADIUS source.
-      source_service: radius
       base_dn: OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
       bind_dn: cn=router-map-lookup,ou=users,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
       credential: directory_bind
@@ -381,49 +382,99 @@ identity:
     enabled: true
     network: infra
     clients:
-      usw-ultra: {address: 192.168.23.40, kind: wired_mab, port: 5, credential: radius_usw_ultra}
-      unifi: {address: 192.168.23.0/24, kind: wireless_mac, credential: radius_unifi}
+      ap-1:
+        address: 192.168.23.40
+        kind: wireless_mac
+        credential: radius_unifi
+      ap-2:
+        address: 192.168.23.41
+        kind: wireless_mac
+        credential: radius_unifi
+      ap-3:
+        address: 192.168.23.42
+        kind: wireless_mac
+        credential: radius_unifi
+      ap-4:
+        address: 192.168.23.43
+        kind: wireless_mac
+        credential: radius_unifi
     admission:
-      directory: devices
-      network: untrusted  # Default for a device with no Authentik account.
-      vlan_groups:
-        vlan-untrusted: untrusted
-    # A directory outage can reuse a recent baseline decision on this wired port.
-    fallback: {enabled: true, clients: [usw-ultra]}
-  # This selects identity enforcement, without controller permissions.
-  policy: {enabled: true, directory: devices, networks: [untrusted]}
+      provider_response_seconds: 6
+      nas_retry_seconds: 10
+      scopes:
+        iot-1:
+          nas: ap-1
+          ssid: Banana_IOT
+          networks:
+          - untrusted
+          placement: fixed
+          expected_network: untrusted
+          on_upstream_reject: accept_local
+          outage_cache: false
+        iot-2:
+          nas: ap-2
+          ssid: Banana_IOT
+          networks:
+          - untrusted
+          placement: fixed
+          expected_network: untrusted
+          on_upstream_reject: accept_local
+          outage_cache: false
+        iot-3:
+          nas: ap-3
+          ssid: Banana_IOT
+          networks:
+          - untrusted
+          placement: fixed
+          expected_network: untrusted
+          on_upstream_reject: accept_local
+          outage_cache: false
+        iot-4:
+          nas: ap-4
+          ssid: Banana_IOT
+          networks:
+          - untrusted
+          placement: fixed
+          expected_network: untrusted
+          on_upstream_reject: accept_local
+          outage_cache: false
+    proxy:
+      address: fd4a:12b7:bf00:ff00::30
+      credential: radius_authentik
+  additive:
+    schema: 1
+    generation: 1
+    mode: shadow
+    directory: devices
+    provider: authentik
+    issuer: ourhouse-authentik
+    qualification: authentik-shadow-20270101-1
+    mapping:
+      devices:
+        dn: ou=users,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+        scope: subtree
+        class: user
+      groups:
+        dn: ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+        scope: subtree
+        class: group
+      id: uid
+      enrollment:
+        name: lanrithEnrollment
+        value: mab
+      key: macAddress
+      mac: macAddress
+      active: ak-active
+      members: member
+      backlinks: memberOf
+      policy: lanrithPolicy
+    page_size: 0
 
 # Ordered access runs behind mandatory source, protected-network and translation guards.
-# Owner permissions are static; directory matches deny without a fresh scoped grant.
-# Delegation limits constrain external grants, not administrator-owned access.
-# The final two broad pool permissions are explicit temporary local exceptions.
+# Shadow observes potential grants. The rules below alone define ordinary routed access.
+# The last two rules keep the prior exceptions on the other networks only.
 access:
   default: deny
-  delegation_limits:
-    networks:
-    - group: workloads
-    - 192.168.161.0/24
-    - 192.168.23.100/32
-    - fd4a:12b7:bf00:1023:1848:94a1:c2b7:6f2f/128
-    - 2a02:8013:7df7:1023:1848:94a1:c2b7:6f2f/128
-    endpoints:
-    - name: Network device management
-      addresses: 192.168.23.40/30
-      ports:
-      - 22
-      - 80
-      - 443
-      - 179
-      - 2379
-      - 2380
-      - 6443
-      - 10250
-      protocol: tcp
-    - name: Infrastructure API
-      addresses: fd4a:12b7:bf00:1023::5
-      ports:
-      - 6443
-      protocol: tcp
   rules:
   - name: Block known external host
     action: deny
@@ -465,56 +516,19 @@ access:
     to:
       network: uplink
       addresses: 172.16.1.0/24
-  # Discovery can precede enrollment. Only the reserved devices' native API
-  # accepts controller connections without a current or historical identity.
-  - name: Allow controller API access to reserved ESPHome devices
-    action: allow
-    from:
-    - {network: infra, group: homeassistant}
-    - {network: infra, group: esphome}
-    to:
-      network: untrusted
-      addresses: [192.168.8.80, 192.168.8.96, 192.168.8.119]
-    protocol: tcp
-    ports: [6053]
-    authorization: owner
-    allow_unbound_destination: true
-  - name: Allow Home Assistant to Untrusted
-    action: allow
-    from:
-      network: infra
-      group: homeassistant
-    to: untrusted
-    protocol:
-    - tcp
-    - udp
-    - icmp
-    authorization: owner
-  - name: Allow ESPHome to Untrusted
-    action: allow
-    from:
-      network: infra
-      group: esphome
-    to: untrusted
-    protocol:
-    - tcp
-    - udp
-    - icmp
-    authorization: owner
+  # Reserved controller and directory-dependent permissions are held for owner review.
   - name: Require device policy for other automation traffic
-    action: allow
+    action: deny
     from:
     - group: homeassistant
     - group: esphome
     to: any
-    authorization: directory
   - name: Require device policy for automation callbacks
-    action: allow
+    action: deny
     from: any
     to:
     - group: homeassistant
     - group: esphome
-    authorization: directory
   - name: Allow Trusted to Infrastructure
     action: allow
     from:
@@ -527,22 +541,6 @@ access:
       group: infra_all
     to:
       group: trusted_all
-  - name: Allow Trusted to Untrusted host 192.168.8.112
-    action: allow
-    from:
-      network: trusted
-      addresses: 192.168.47.0/24
-    to:
-      network: untrusted
-      addresses: 192.168.8.112/32
-  - name: Allow Untrusted host 192.168.8.112 to Trusted
-    action: allow
-    from:
-      network: untrusted
-      addresses: 192.168.8.112/32
-    to:
-      network: trusted
-      addresses: 192.168.47.0/24
   - name: Allow Trusted to Security host 192.168.157.214
     action: allow
     from:
@@ -559,65 +557,20 @@ access:
     to:
       network: trusted
       addresses: 192.168.47.0/24
-  - name: Allow Trusted web access to 192.168.8.77
-    action: allow
-    from:
-      network: trusted
-      addresses: 192.168.47.0/24
-    to:
-      network: untrusted
-      addresses: 192.168.8.77/32
-    protocol: tcp
-    ports:
-    - 80
-    - 443
-  - name: Allow Trusted device access to 192.168.8.80
-    action: allow
-    from:
-      network: trusted
-      addresses: 192.168.47.0/24
-    to:
-      network: untrusted
-      addresses: 192.168.8.80/32
-    protocol: tcp
-    ports:
-    - 80
-    - 6053
-    - 8266
-    - 3232
-  - name: Allow Trusted device access to 192.168.8.119
-    action: allow
-    from:
-      network: trusted
-      addresses: 192.168.47.0/24
-    to:
-      network: untrusted
-      addresses: 192.168.8.119/32
-    protocol: tcp
-    ports:
-    - 80
-    - 6053
-    - 8266
-    - 3232
-  - name: Allow Trusted device access to 192.168.8.96
-    action: allow
-    from:
-      network: trusted
-      addresses: 192.168.47.0/24
-    to:
-      network: untrusted
-      addresses: 192.168.8.96/32
-    protocol: tcp
-    ports:
-    - 80
-    - 6053
-    - 8266
-    - 3232
   - name: Allow Trusted Guest and Infrastructure Internet access
     action: allow
     from:
       group: internet_sources
     to: uplink
+  - name: Preserve IoT isolation through NAT64 during shadow
+    action: deny
+    family: ipv6
+    from:
+      group: translated_sources
+    to:
+      network: untrusted
+      addresses:
+      - 192.168.8.0/24
   - name: Allow selected networks to IPv6 translation prefixes
     action: allow
     from:
@@ -643,14 +596,27 @@ access:
   - name: Temporary broad service VIP pool access
     action: allow
     from:
-      group: clients
+    - trusted
+    - guest
+    - infra
+    - security
+    - assessment
     to:
       network: infra
       group: service_vips
   - name: Temporary broad IPv4 alias pool access
     action: allow
     from:
-      group: ipv4_clients
+    - network: trusted
+      addresses: 192.168.47.0/24
+    - network: guest
+      addresses: 192.168.129.0/24
+    - network: infra
+      addresses: 192.168.23.0/24
+    - network: security
+      addresses: 192.168.157.0/24
+    - network: assessment
+      addresses: 10.10.98.0/24
     to:
       translation: nat46
 
@@ -735,11 +701,11 @@ runtime:
       -----END CERTIFICATE-----
 
 credentials:
+  radius_authentik: ${LANRITH_SERVICE_RADIUS_AUTHENTIK}
   directory_bind: "${LANRITH_SERVICE_DIRECTORY_BIND}"
   externaldns_tsig: "${LANRITH_SERVICE_EXTERNALDNS_TSIG}"
   log_ingest: "${LANRITH_SERVICE_LOG_INGEST}"
   radius_unifi: "${LANRITH_SERVICE_RADIUS_UNIFI}"
-  radius_usw_ultra: "${LANRITH_SERVICE_RADIUS_USW_ULTRA}"
   samba_ad_tsig: "${LANRITH_SERVICE_SAMBA_AD_TSIG}"
   snmp_user: "${LANRITH_SERVICE_SNMP_USER}"
   vpn_bgp: "${LANRITH_SERVICE_VPN_BGP}"
