@@ -26,12 +26,12 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: Lanrith/lanrith/.github/workflows/consumer.yml@c842a927f296d789e71a2ba511dcd111b509fce5
+    uses: Lanrith/lanrith/.github/workflows/consumer.yml@b274b66f41e1eaef724a1e51898c93614cc808b6
     with:
       publish: false
       signing-profile: ${{ vars.LANRITH_SIGNING_PROFILE || 'protected' }}
 # BEGIN Lanrith release jobs (generated from the pinned platform)
-# body sha256 0e33ee9682a2538262cb4b16b647363242d58f12d8d3de0f444625e515de863d
+# body sha256 5117b029b0f5a15ef74ee002d2eec093a6b8b1a1c2e0931e75f77832b74bf0e7
   sign:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: image
@@ -50,7 +50,7 @@ jobs:
     steps:
       - name: Bind the trusted reusable workflow identity
         env:
-          WORKFLOW_COMMIT: 'c842a927f296d789e71a2ba511dcd111b509fce5'
+          WORKFLOW_COMMIT: 'b274b66f41e1eaef724a1e51898c93614cc808b6'
         run: |
           [[ "$WORKFLOW_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           printf 'LANRITH_WORKFLOW_COMMIT=%s\n' "$WORKFLOW_COMMIT" >> "$GITHUB_ENV"
@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'c842a927f296d789e71a2ba511dcd111b509fce5'
+          ref: 'b274b66f41e1eaef724a1e51898c93614cc808b6'
           path: tools
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -231,7 +231,7 @@ jobs:
     steps:
       - name: Bind the trusted reusable workflow identity
         env:
-          WORKFLOW_COMMIT: 'c842a927f296d789e71a2ba511dcd111b509fce5'
+          WORKFLOW_COMMIT: 'b274b66f41e1eaef724a1e51898c93614cc808b6'
         run: |
           [[ "$WORKFLOW_COMMIT" =~ ^[0-9a-f]{40}$ ]]
           printf 'LANRITH_WORKFLOW_COMMIT=%s\n' "$WORKFLOW_COMMIT" >> "$GITHUB_ENV"
@@ -242,7 +242,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'c842a927f296d789e71a2ba511dcd111b509fce5'
+          ref: 'b274b66f41e1eaef724a1e51898c93614cc808b6'
           path: tools
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -308,7 +308,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Lanrith/lanrith
-          ref: 'c842a927f296d789e71a2ba511dcd111b509fce5'
+          ref: 'b274b66f41e1eaef724a1e51898c93614cc808b6'
           path: tools
           persist-credentials: false
       - name: Publish the owner deployment release
