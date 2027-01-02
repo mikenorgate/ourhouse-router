@@ -374,6 +374,7 @@ identity:
       enabled: true
       url: ldap+starttls://[fd4a:12b7:bf00:ff00::32]:389
       # The directory outpost admits only the router's managed RADIUS source.
+      source_service: radius
       base_dn: OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
       bind_dn: cn=router-map-lookup,ou=users,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
       credential: directory_bind
@@ -386,18 +387,22 @@ identity:
         address: 192.168.23.40
         kind: wireless_mac
         credential: radius_unifi
+        accounting_correlation: reply_username
       ap-2:
         address: 192.168.23.41
         kind: wireless_mac
         credential: radius_unifi
+        accounting_correlation: reply_username
       ap-3:
         address: 192.168.23.42
         kind: wireless_mac
         credential: radius_unifi
+        accounting_correlation: reply_username
       ap-4:
         address: 192.168.23.43
         kind: wireless_mac
         credential: radius_unifi
+        accounting_correlation: reply_username
     admission:
       provider_response_seconds: 6
       nas_retry_seconds: 10
@@ -445,6 +450,9 @@ identity:
     schema: 1
     generation: 1
     mode: shadow
+    nat64_sources:
+      - group: homeassistant
+      - group: esphome
     directory: devices
     provider: authentik
     issuer: ourhouse-authentik
