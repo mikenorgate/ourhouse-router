@@ -372,7 +372,9 @@ identity:
   directories:
     devices:
       enabled: true
-      url: ldap+starttls://[fd4a:12b7:bf00:ff00::32]:389
+      url: ldap+starttls://router-ldap.ourhouse.norgate.xyz:389
+      addresses:
+        - fd4a:12b7:bf00:ff00::32
       # The directory outpost admits only the router's managed RADIUS source.
       source_service: radius
       base_dn: OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
@@ -459,11 +461,11 @@ identity:
     qualification: authentik-shadow-20270101-1
     mapping:
       devices:
-        dn: ou=users,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+        dn: ou=users,ou=network-devices,dc=ourhouse,dc=norgate,dc=xyz
         scope: subtree
         class: user
       groups:
-        dn: ou=groups,OU=network-devices,DC=ourhouse,DC=norgate,DC=xyz
+        dn: ou=groups,ou=network-devices,dc=ourhouse,dc=norgate,dc=xyz
         scope: subtree
         class: group
       id: uid
